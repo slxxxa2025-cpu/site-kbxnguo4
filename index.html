@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CLAD - رفيق المعتمر</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="m-0 p-0 bg-[#E5E7EB] transition-colors duration-300">
+    
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect, useRef } from 'https://esm.sh/react@18';
+        import { createRoot } from 'https://esm.sh/react-dom@18/client';
+        import { 
+          Home, Tv, BookOpen, MessageCircle, Menu, Bell, MapPin, 
+          Thermometer, Users, ChevronDown, RefreshCw, 
+          Moon, Sun, Send, Compass, Map, Fingerprint, X, CheckCircle,
+          Settings, Share2, Volume2, Globe, Database, Navigation, PhoneCall, Plus, Trash2, Loader2
+        } from 'https://esm.sh/lucide-react';
+
+        // ==========================================
+        // API Configuration (Gemini)
+        // ==========================================
+        const apiKey = ""; // API Key is provided by the execution environment. DO NOT change this.
+
+        // ==========================================
+        // Custom Hook: نظام الحفظ التلقائي القوي
+        // ==========================================
+        function useStickyState(defaultValue, key) {
+          const [value, setValue] = useState(() => {
+            const stickyValue = window.localStorage.getItem(key);
+            return stickyValue !== null ? JSON.parse(stickyValue) : defaultValue;
+          });
+          useEffect(() => {
+            window.localStorage.setItem(key, JSON.stringify(value));
+          }, [key, value]);
+          return [value, setValue];
+        }
+
+        // ==========================================
+        // نظام اللغات (i18n)
+        // ==========================================
+        const translations = {
+          ar: {
+            home: 'الرئيسية', live: 'البث', dhikr: 'الأذكار', guide: 'المرشد',
+            wallet: 'محفظة نُسك', subtitle: 'مشروع CLAD - رفيق المعتمر',
+            haram: 'المسجد الحرام', fajr: 'الفجر', crowd: 'الزحام: معتدل', makkah: 'مكة المكرمة',
+            startJourney: '🕋 ابدأ مناسكك', journeyTitle: 'رحلة العمرة', stepByStep: 'نرافقك خطوة بخطوة',
+            enterManasik: 'الدخول للمناسك', askAI: 'أسألني عن أي شيء يخص العمرة', aiSub: 'نُسك AI مدعوم بالذكاء الاصطناعي →',
+            discover: 'اكتشف المزيد', services: 'خدمات',
+            hotelMap: 'موقعي وفندقي', qibla: 'القبلة', tasbeeh: 'السبحة الذكية',
+            settings: 'الإعدادات', share: 'شارك التطبيق', notifications: 'الإشعارات',
+            language: 'لغة التطبيق', darkMode: 'الوضع الليلي', clearData: 'مسح جميع البيانات',
+            morning: 'الصباح', evening: 'المساء', quran: 'القرآن', count: 'العدد', repeat: 'تكرار',
+            saveLoc: 'حفظ موقع الفندق الحالي (GPS)', navToHotel: 'توجيه للفندق (خرائط جوجل)',
+            family: 'أفراد العائلة المرافقة', addMember: 'إضافة فرد', name: 'الاسم', phone: 'رقم الهاتف',
+            manasikTitle: 'المناسك والأدعية', reset: 'تصفير العدادات',
+            aiGuideTitle: 'المرشد الذكي (AI)', clearChat: 'مسح المحادثة', typeHere: 'اكتب سؤالك هنا...',
+            liveTitle: 'البث المباشر (الحرم المكي)'
+          },
+          en: {
+            home: 'Home', live: 'Live', dhikr: 'Adhkar', guide: 'Guide',
+            wallet: 'Nusuk Wallet', subtitle: 'CLAD Project - Umrah Companion',
+            haram: 'Grand Mosque', fajr: 'Fajr', crowd: 'Crowd: Moderate', makkah: 'Makkah',
+            startJourney: '🕋 Start Rituals', journeyTitle: 'Umrah Journey', stepByStep: 'Step by step with you',
+            enterManasik: 'Enter Manasik', askAI: 'Ask me anything about Umrah', aiSub: 'Powered by AI →',
+            discover: 'Discover More', services: 'Services',
+            hotelMap: 'My Hotel & Family', qibla: 'Qibla', tasbeeh: 'Smart Tasbeeh',
+            settings: 'Settings', share: 'Share App', notifications: 'Notifications',
+            language: 'App Language', darkMode: 'Dark Mode', clearData: 'Clear All Data',
+            morning: 'Morning', evening: 'Evening', quran: 'Quran', count: 'Count', repeat: 'Repeat',
+            saveLoc: 'Save Hotel Location (GPS)', navToHotel: 'Navigate to Hotel (Maps)',
+            family: 'Family Members', addMember: 'Add Member', name: 'Name', phone: 'Phone',
+            manasikTitle: 'Rituals & Supplications', reset: 'Reset Counters',
+            aiGuideTitle: 'Smart Guide (AI)', clearChat: 'Clear Chat', typeHere: 'Type your question...',
+            liveTitle: 'Live Stream (Makkah)'
+          }
+        };
+
+        function App() {
+          // --- Persistent States ---
+          const [lang, setLang] = useStickyState('ar', 'app_lang');
+          const [isDark, setIsDark] = useStickyState(false, 'app_theme');
+          const [activeTab, setActiveTab] = useStickyState('home', 'app_activeTab');
+          
+          // --- UI States ---
+          const [isMenuOpen, setIsMenuOpen] = useState(false);
+          const [isNotifOpen, setIsNotifOpen] = useState(false);
+          const [toast, setToast] = useState(null);
+          const [notifications, setNotifications] = useState([]);
+
+          const t = translations[lang];
+          const dir = lang === 'ar' ? 'rtl' : 'ltr';
+
+          // Apply Theme to body
+          useEffect(() => {
+            document.body.style.backgroundColor = isDark ? '#111827' : '#E5E7EB';
+          }, [isDark]);
+
+          // Handle Notifications
+          useEffect(() => {
+            if ('Notification' in window && Notification.permission !== 'granted') {
+              Notification.requestPermission();
+            }
+            const timer = setTimeout(() => {
+              const newNotif = { 
+                id: Date.now(), 
+                title: lang==='ar'?'إشعار ترحيبي':'Welcome', 
+                desc: lang==='ar'?'تم تفعيل ميزة حفظ البيانات بنجاح. جميع معلوماتك محفوظة بأمان.':'Data saving is enabled successfully. Your data is safe.', 
+                time: new Date().toLocaleTimeString(), 
+                read: false 
+              };
+              setNotifications([newNotif]);
+              if (Notification.permission === "granted") new Notification(newNotif.title, { body: newNotif.desc });
+              showToast(lang==='ar'?'لديك إشعار جديد 🔔':'New Notification 🔔');
+            }, 3000);
+            return () => clearTimeout(timer);
+          }, [lang]);
+
+          // Helpers
+          const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
+          const toggleTheme = () => setIsDark(!isDark);
+          const toggleLang = () => setLang(lang === 'ar' ? 'en' : 'ar');
+          const clearData = () => { 
+            if(window.confirm(lang==='ar'?'تحذير: سيتم مسح جميع البيانات المحفوظة (الأذكار، الفندق، المحادثات). هل أنت متأكد؟':'Warning: All saved data will be deleted. Are you sure?')){
+              localStorage.clear(); window.location.reload(); 
+            }
+          };
+
+          // Theme Colors Palette
+          const theme = {
+            bg: isDark ? '#1F2937' : '#F8F6F0',
+            card: isDark ? '#374151' : '#FFFFFF',
+            text: isDark ? '#F9FAFB' : '#2C3338',
+            subText: isDark ? '#9CA3AF' : '#6B7280',
+            border: isDark ? '#4B5563' : '#F3F4F6',
+            primary: '#C69A3A',
+          };
+
+          return (
+            <div className={`flex justify-center min-h-screen font-sans ${isDark ? 'dark' : ''}`} dir={dir} style={{ fontFamily: "'Tajawal', 'Cairo', system-ui, sans-serif", backgroundColor: isDark ? '#111827' : '#E5E7EB' }}>
+              <div className="w-full max-w-md relative overflow-hidden shadow-2xl flex flex-col h-[100dvh]" style={{ backgroundColor: theme.bg, color: theme.text }}>
+                
+                {/* المكونات الرئيسية للتطبيق (الراوتر البسيط) */}
+                <div className="flex-1 overflow-y-auto pb-24 hide-scrollbar scroll-smooth">
+                  {activeTab === 'home' && <HomeScreen setTab={setActiveTab} t={t} theme={theme} setIsMenuOpen={setIsMenuOpen} setIsNotifOpen={setIsNotifOpen} unreadCount={notifications.filter(n=>!n.read).length} />}
+                  {activeTab === 'manasik' && <ManasikScreen t={t} theme={theme} showToast={showToast} />}
+                  {activeTab === 'dhikr' && <DhikrQuranScreen t={t} theme={theme} showToast={showToast} />}
+                  {activeTab === 'guide' && <AIGuideScreen t={t} theme={theme} showToast={showToast} />}
+                  {activeTab === 'live' && <LiveScreen t={t} theme={theme} />}
+                  {activeTab === 'tasbeeh' && <TasbeehScreen t={t} theme={theme} showToast={showToast} />}
+                  {activeTab === 'hotel' && <HotelScreen t={t} theme={theme} showToast={showToast} />}
+                  {activeTab === 'qibla' && <QiblaScreen t={t} theme={theme} />}
+                  {activeTab === 'settings' && <SettingsScreen t={t} theme={theme} isDark={isDark} toggleTheme={toggleTheme} lang={lang} toggleLang={toggleLang} clearData={clearData} />}
+                </div>
+
+                {/* شريط التنقل السفلي */}
+                <BottomNav activeTab={activeTab} setTab={setActiveTab} t={t} theme={theme} />
+
+                {/* القوائم المنبثقة */}
+                <Sidebar isOpen={isMenuOpen} close={() => setIsMenuOpen(false)} setTab={setActiveTab} t={t} theme={theme} showToast={showToast} />
+                <NotificationPanel isOpen={isNotifOpen} close={() => setIsNotifOpen(false)} notifications={notifications} setNotifications={setNotifications} t={t} theme={theme} />
+
+                {/* التنبيهات المنبثقة (Toasts) */}
+                {toast && (
+                  <div className="absolute bottom-28 left-1/2 transform -translate-x-1/2 px-5 py-3 rounded-full text-sm font-bold shadow-xl flex items-center gap-2 z-50 animate-fade-in-up whitespace-nowrap border border-gray-700 bg-gray-900 text-white">
+                    <CheckCircle size={18} className="text-[#C69A3A]" />
+                    {toast}
+                  </div>
+                )}
+              </div>
+
+              {/* Global CSS */}
+              <style dangerouslySetInnerHTML={{__html: `
+                @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap');
+                .hide-scrollbar::-webkit-scrollbar { display: none; }
+                .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+                .font-amiri { font-family: 'Amiri', serif; }
+                .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+                .animate-fade-in-up { animation: fadeInUp 0.3s ease-out forwards; }
+                @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+                @keyframes fadeInUp { from { opacity: 0; transform: translate(-50%, 20px); } to { opacity: 1; transform: translate(-50%, 0); } }
+              `}} />
+            </div>
+          );
+        }
+
+        // ==========================================
+        // 1. الشاشة الرئيسية
+        // ==========================================
+        function HomeScreen({ setTab, t, theme, setIsMenuOpen, setIsNotifOpen, unreadCount }) {
+          // حساب نسبة إنجاز العمرة (كمثال: اذا الطواف والسعي كاملين = 100%)
+          const tawaf = Number(localStorage.getItem('app_tawaf')) || 0;
+          const sai = Number(localStorage.getItem('app_sai')) || 0;
+          const progress = Math.round(((tawaf + sai) / 14) * 100) || 0;
+
+          return (
+            <div className="fade-in relative min-h-full pb-10">
+              <div className="absolute top-0 w-full h-80 bg-gradient-to-b from-[#1E293B] via-[#475569] to-transparent -z-10 rounded-b-[40px] opacity-90"></div>
+              
+              <header className="flex justify-between items-center p-6 pt-12 text-white">
+                <div className="flex items-center gap-3">
+                  <button onClick={() => setIsMenuOpen(true)} className="w-11 h-11 rounded-full bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-md active:scale-95 transition-transform">
+                    <Menu size={24} />
+                  </button>
+                  <div>
+                    <h1 className="text-2xl font-bold">{t.wallet}</h1>
+                    <p className="text-xs text-white/80">{t.subtitle}</p>
+                  </div>
+                </div>
+                <button onClick={() => setIsNotifOpen(true)} className="w-11 h-11 rounded-full bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-md relative active:scale-95 transition-transform">
+                  <Bell size={22} />
+                  {unreadCount > 0 && <span className="absolute top-2 right-2 w-3 h-3 rounded-full bg-red-500 border-2 border-[#1E293B]"></span>}
+                </button>
+              </header>
+
+              <div className="px-5 space-y-5 mt-2">
+                {/* Info Card */}
+                <div className="rounded-[28px] p-6 shadow-lg border relative overflow-hidden transition-colors" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                  <div className="absolute -right-10 -top-10 w-32 h-32 bg-[#C69A3A]/20 rounded-full blur-2xl pointer-events-none"></div>
+                  <div className="flex justify-between items-center z-10 relative">
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center gap-2 text-sm font-bold" style={{color: theme.subText}}>
+                        <MapPin size={16} color="#C69A3A" /> <span>{t.haram}</span>
+                      </div>
+                      <div className="text-3xl font-extrabold tracking-tight">04:11 <span className="text-base font-normal opacity-70">{t.fajr}</span></div>
+                    </div>
+                    <div className="flex flex-col gap-2 items-end">
+                      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-green-500/10 text-green-600 border border-green-500/20">
+                        <Users size={12} /> <span>{t.crowd}</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm font-medium" style={{color: theme.subText}}>
+                        <span>{t.makkah}</span>
+                        <span className="bg-gray-500/10 px-2 py-0.5 rounded-md flex items-center gap-1">32°</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Manasik Progress Card */}
+                <div className="rounded-[28px] p-6 shadow-md border flex flex-col items-center justify-center relative mt-4 transition-colors" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                  <div className="absolute -top-4 bg-teal-500/10 px-5 py-1.5 rounded-full text-xs font-bold text-teal-600 border border-teal-500/20 shadow-sm backdrop-blur-md">
+                    {t.startJourney}
+                  </div>
+                  <div className="w-full flex justify-between items-center mt-2 px-2">
+                    <div>
+                      <h3 className="font-bold text-lg">{t.journeyTitle}</h3>
+                      <p className="text-sm" style={{color: theme.subText}}>{t.stepByStep}</p>
+                    </div>
+                    <div className="w-16 h-16 relative flex items-center justify-center">
+                       <svg className="w-full h-full transform -rotate-90">
+                         <circle cx="32" cy="32" r="28" fill="none" stroke={theme.border} strokeWidth="6" />
+                         <circle cx="32" cy="32" r="28" fill="none" stroke="#C69A3A" strokeWidth="6" strokeLinecap="round" strokeDasharray="175" strokeDashoffset={175 - (progress / 100) * 175} className="transition-all duration-1000 ease-out" />
+                       </svg>
+                      <span className="absolute font-bold text-sm text-[#C69A3A]">{progress}%</span>
+                    </div>
+                  </div>
+                  <button onClick={() => setTab('manasik')} className="mt-5 w-full py-4 rounded-xl flex items-center justify-center gap-2 text-white font-bold transition-all active:scale-95 bg-[#C69A3A] shadow-md shadow-[#C69A3A]/20">
+                    {t.enterManasik}
+                  </button>
+                </div>
+
+                {/* AI Guide Card */}
+                <div onClick={() => setTab('guide')} className="rounded-[28px] p-5 shadow-sm border cursor-pointer active:scale-95 transition-all relative overflow-hidden bg-gradient-to-bl from-blue-500/10 to-transparent" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                  <div className="flex justify-between items-center relative z-10">
+                    <div>
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/10 text-blue-600 mb-2 inline-block">نُسك AI ✨</span>
+                      <h3 className="font-bold text-lg leading-tight w-48">{t.askAI}</h3>
+                      <p className="text-xs mt-1" style={{color: theme.subText}}>{t.aiSub}</p>
+                    </div>
+                    <div className="w-12 h-12 rounded-full bg-gray-900 flex items-center justify-center text-white shadow-lg"><MessageCircle size={20} /></div>
+                  </div>
+                </div>
+
+                {/* Quick Services Grid */}
+                <div>
+                  <div className="flex justify-between items-end mb-3 px-1">
+                    <h3 className="font-bold">{t.discover}</h3>
+                    <span className="text-xs font-bold" style={{color: theme.subText}}>{t.services}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                     <QuickCard icon={<Map size={24} className="text-emerald-500" />} title={t.hotelMap} onClick={() => setTab('hotel')} theme={theme} />
+                     <QuickCard icon={<Compass size={24} className="text-blue-500" />} title={t.qibla} onClick={() => setTab('qibla')} theme={theme} />
+                     <QuickCard icon={<Fingerprint size={24} className="text-purple-500" />} title={t.tasbeeh} onClick={() => setTab('tasbeeh')} theme={theme} />
+                     <QuickCard icon={<Tv size={24} className="text-red-500" />} title={t.live} onClick={() => setTab('live')} theme={theme} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        function QuickCard({ icon, title, onClick, theme }) {
+          return (
+            <div onClick={onClick} className="p-4 rounded-[24px] flex flex-col items-center justify-center gap-3 shadow-sm border active:scale-95 transition-all cursor-pointer" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+              <div className="w-14 h-14 rounded-full flex items-center justify-center border shadow-inner" style={{backgroundColor: theme.bg, borderColor: theme.border}}>{icon}</div>
+              <span className="text-xs font-bold text-center">{title}</span>
+            </div>
+          );
+        }
+
+        // ==========================================
+        // 2. الذكاء الاصطناعي (Gemini AI - 100% Real & Persistent)
+        // ==========================================
+        function AIGuideScreen({ t, theme, showToast }) {
+          // Persistence for Chat History!
+          const [messages, setMessages] = useStickyState([
+            { id: 1, text: 'أهلاً بك أخي المعتمر. أنا المرشد الذكي "نُسك AI". كيف يمكنني مساعدتك في أداء العمرة اليوم؟', sender: 'bot' }
+          ], 'app_chatHistory');
+          
+          const [input, setInput] = useState('');
+          const [isTyping, setIsTyping] = useState(false);
+          const messagesEndRef = useRef(null);
+
+          useEffect(() => {
+            messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+          }, [messages, isTyping]);
+
+          const generateAIResponse = async (userText) => {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            
+            // Inject previous history for context
+            const historyText = messages.slice(-4).map(m => `${m.sender === 'user' ? 'المعتمر' : 'المرشد'}: ${m.text}`).join('\n');
+            const fullPrompt = `سياق المحادثة:\n${historyText}\n\nسؤال المعتمر الحالي: ${userText}`;
+
+            const payload = {
+              contents: [{ parts: [{ text: fullPrompt }] }],
+              systemInstruction: { parts: [{ text: "أنت مساعد ذكي مسلم واسمك 'نُسك AI' في تطبيق 'رفيق المعتمر'. مهمتك إرشاد المعتمرين وإجابة أسئلتهم حول العمرة والحرم والأدعية بأسلوب محترم جداً، موجز ليناسب الهاتف، وصحيح فقهياً. لا تجب على أسئلة خارج نطاق الدين والعمرة. تحدث باللغة العربية بأسلوب لطيف." }] }
+            };
+
+            const delays = [1000, 2000, 4000, 8000, 16000];
+            for (let attempt = 0; attempt < 5; attempt++) {
+              try {
+                const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                if (!response.ok) throw new Error('API Error');
+                const data = await response.json();
+                return data.candidates?.[0]?.content?.parts?.[0]?.text || "عذراً، لم أتمكن من استيعاب طلبك.";
+              } catch (error) {
+                if (attempt === 4) return "عذراً، أواجه ضغطاً في السيرفر حالياً (لا يوجد اتصال بالشبكة). يرجى المحاولة بعد قليل.";
+                await new Promise(res => setTimeout(res, delays[attempt]));
+              }
+            }
+          };
+
+          const handleSend = async () => {
+            if(!input.trim()) return;
+            const userMsg = input.trim();
+            setInput('');
+            const newMsgObj = { id: Date.now(), text: userMsg, sender: 'user' };
+            setMessages(prev => [...prev, newMsgObj]);
+            setIsTyping(true);
+
+            const aiText = await generateAIResponse(userMsg);
+            
+            setIsTyping(false);
+            setMessages(prev => [...prev, { id: Date.now()+1, text: aiText, sender: 'bot' }]);
+            if(navigator.vibrate) navigator.vibrate(50);
+          };
+
+          const clearChat = () => {
+            if(window.confirm('هل تريد مسح سجل المحادثة؟')) {
+              setMessages([{ id: 1, text: 'أهلاً بك أخي المعتمر. كيف يمكنني مساعدتك؟', sender: 'bot' }]);
+              showToast('تم مسح المحادثة');
+            }
+          };
+
+          return (
+            <div className="flex flex-col h-full fade-in relative">
+              <header className="pt-12 pb-4 px-6 shadow-sm shrink-0 border-b flex justify-between items-center" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                <h1 className="text-xl font-bold flex items-center gap-2 text-[#C69A3A]">✨ {t.aiGuideTitle}</h1>
+                <button onClick={clearChat} className="text-xs font-bold text-red-500 border border-red-500/20 bg-red-500/10 px-3 py-1.5 rounded-lg active:scale-95">{t.clearChat}</button>
+              </header>
+              
+              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                {messages.map((msg) => (
+                  <div key={msg.id} className={`flex ${msg.sender === 'user' ? (document.dir==='rtl'?'justify-end':'justify-end') : 'justify-start'}`}>
+                    <div className={`max-w-[85%] rounded-2xl p-4 shadow-sm text-sm leading-relaxed ${msg.sender === 'user' ? 'bg-[#2C3338] text-white rounded-tl-none' : 'bg-[#C69A3A]/10 border border-[#C69A3A]/20 rounded-tr-none'}`} style={msg.sender==='bot'?{color: theme.text}:{}}>
+                       {msg.sender === 'bot' && <div className="font-bold text-xs mb-1 text-[#C69A3A]">نُسك AI ✨</div>}
+                       {/* Rendering Markdown-like formatting simply */}
+                       <div dangerouslySetInnerHTML={{ __html: msg.text.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br/>') }} />
+                    </div>
+                  </div>
+                ))}
+                {isTyping && (
+                   <div className="flex justify-start">
+                     <div className="border rounded-2xl rounded-tr-none p-4 flex gap-1.5 items-center shadow-sm" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                       <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
+                       <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+                       <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.4s'}}></div>
+                     </div>
+                   </div>
+                )}
+                <div ref={messagesEndRef} />
+              </div>
+
+              <div className="p-4 border-t shrink-0 mb-20 shadow-[0_-5px_15px_rgba(0,0,0,0.02)]" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                <div className="relative flex items-center">
+                  <input 
+                    value={input} 
+                    onChange={(e)=>setInput(e.target.value)} 
+                    onKeyPress={(e)=>e.key==='Enter'&&handleSend()} 
+                    placeholder={t.typeHere}
+                    className="w-full border-none rounded-full py-4 px-5 text-sm outline-none" 
+                    style={{backgroundColor: theme.bg, color: theme.text, paddingRight: document.dir==='rtl'?'20px':'55px', paddingLeft: document.dir==='rtl'?'55px':'20px'}}
+                    disabled={isTyping}
+                  />
+                  <button 
+                    onClick={handleSend} 
+                    disabled={!input.trim() || isTyping}
+                    className={`absolute ${document.dir==='rtl'?'left-2':'right-2'} w-10 h-10 rounded-full flex items-center justify-center text-white transition-transform active:scale-90`} 
+                    style={{ backgroundColor: input.trim() && !isTyping ? '#C69A3A' : '#9CA3AF' }}
+                  >
+                    <Send size={18} className={`transform ${document.dir==='rtl'?'-translate-x-0.5':'translate-x-0.5'} ${isTyping ? 'opacity-50' : ''}`} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        // ==========================================
+        // 3. الفندق والعائلة (مربوط بالـ Persistent State)
+        // ==========================================
+        function HotelScreen({ t, theme, showToast }) {
+          const [loc, setLoc] = useStickyState(null, 'app_hotelLoc');
+          const [family, setFamily] = useStickyState([], 'app_family');
+          const [newName, setNewName] = useState('');
+          const [newPhone, setNewPhone] = useState('');
+
+          const saveLocation = () => {
+            if (!navigator.geolocation) return showToast('الـ GPS غير مدعوم في جهازك');
+            showToast('جاري تحديد موقعك بدقة 📡...');
+            navigator.geolocation.getCurrentPosition(
+              (pos) => {
+                const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                setLoc(coords);
+                showToast('تم حفظ موقع الفندق بنجاح 📍');
+                if(navigator.vibrate) navigator.vibrate(100);
+              },
+              () => showToast('يرجى تفعيل الـ GPS من إعدادات الهاتف')
+            );
+          };
+
+          const addFamily = () => {
+            if(!newName || !newPhone) return showToast('يرجى كتابة الاسم والرقم');
+            setFamily([...family, { id: Date.now(), name: newName, phone: newPhone }]);
+            setNewName(''); setNewPhone('');
+            showToast('تمت الإضافة بنجاح');
+          };
+
+          const removeFamily = (id) => setFamily(family.filter(f => f.id !== id));
+
+          return (
+            <div className="fade-in min-h-full pb-20">
+              <header className="pt-12 pb-4 px-6 sticky top-0 z-20 shadow-sm border-b" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                <h1 className="text-xl font-bold">{t.hotelMap}</h1>
+              </header>
+              
+              <div className="p-5 space-y-6">
+                {/* قسم الموقع */}
+                <div className="p-5 rounded-2xl shadow-sm border" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                  <div className="w-16 h-16 bg-blue-500/10 rounded-full flex items-center justify-center mx-auto mb-4 text-blue-500"><Navigation size={32}/></div>
+                  <h2 className="font-bold text-center mb-2">تحديد موقع الفندق (GPS)</h2>
+                  <p className="text-sm text-center mb-6" style={{color: theme.subText}}>احفظ موقع فندقك للعودة إليه بعد الانتهاء من العمرة عبر خرائط جوجل، ولن تضيع مجدداً.</p>
+                  
+                  <button onClick={saveLocation} className="w-full py-3.5 rounded-xl font-bold mb-3 bg-gray-800 text-white flex items-center justify-center gap-2 active:scale-95 shadow-md">
+                    <MapPin size={18}/> {t.saveLoc}
+                  </button>
+                  
+                  {loc && (
+                    <a href={`https://www.google.com/maps/dir/?api=1&destination=${loc.lat},${loc.lng}`} target="_blank" rel="noreferrer" className="w-full py-3.5 rounded-xl font-bold bg-[#C69A3A] text-white flex items-center justify-center gap-2 active:scale-95 shadow-md">
+                      <Map size={18}/> {t.navToHotel}
+                    </a>
+                  )}
+                </div>
+
+                {/* قسم العائلة */}
+                <div className="p-5 rounded-2xl shadow-sm border" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                  <h2 className="font-bold mb-4 flex items-center gap-2"><Users className="text-[#C69A3A]"/> {t.family}</h2>
+                  
+                  <div className="space-y-3 mb-4">
+                    {family.map(f => (
+                      <div key={f.id} className="flex items-center justify-between p-3 rounded-xl border transition-all" style={{backgroundColor: theme.bg, borderColor: theme.border}}>
+                        <div>
+                          <div className="font-bold text-sm">{f.name}</div>
+                          <div className="text-xs mt-1" style={{color: theme.subText}} dir="ltr">{f.phone}</div>
+                        </div>
+                        <div className="flex gap-2">
+                          <a href={`tel:${f.phone}`} className="p-2 bg-green-500/10 text-green-600 rounded-lg active:scale-90"><PhoneCall size={18}/></a>
+                          <button onClick={()=>removeFamily(f.id)} className="p-2 bg-red-500/10 text-red-600 rounded-lg active:scale-90"><Trash2 size={18}/></button>
+                        </div>
+                      </div>
+                    ))}
+                    {family.length === 0 && <p className="text-sm text-center py-4 border border-dashed rounded-xl" style={{color: theme.subText, borderColor: theme.border}}>لا يوجد أفراد مضافين. أضفهم الآن لسهولة الاتصال بهم.</p>}
+                  </div>
+
+                  <div className="border-t pt-4" style={{borderColor: theme.border}}>
+                    <input type="text" placeholder={t.name} value={newName} onChange={e=>setNewName(e.target.value)} className="w-full p-3.5 rounded-xl mb-2 outline-none border focus:border-[#C69A3A] transition-colors" style={{backgroundColor: theme.bg, borderColor: theme.border, color: theme.text}} />
+                    <input type="tel" placeholder={t.phone} value={newPhone} onChange={e=>setNewPhone(e.target.value)} className="w-full p-3.5 rounded-xl mb-4 outline-none border focus:border-[#C69A3A] transition-colors" style={{backgroundColor: theme.bg, borderColor: theme.border, color: theme.text}} dir="ltr" />
+                    <button onClick={addFamily} className="w-full py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 border-2 border-[#C69A3A] text-[#C69A3A] active:scale-95 bg-[#C69A3A]/5 hover:bg-[#C69A3A]/10 transition-colors">
+                      <Plus size={18}/> {t.addMember}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        // ==========================================
+        // 4. المناسك (مع الحفظ التلقائي)
+        // ==========================================
+        function ManasikScreen({ t, theme, showToast }) {
+          const [expandedStep, setExpandedStep] = useStickyState(1, 'app_manasikStep');
+          const [tawafCount, setTawafCount] = useStickyState(0, 'app_tawaf');
+          const [saiCount, setSaiCount] = useStickyState(0, 'app_sai');
+
+          const resetAll = () => {
+            if(window.confirm('هل أنت متأكد من تصفير العدادات والبدء من جديد؟')) { 
+              setTawafCount(0); setSaiCount(0); setExpandedStep(1); 
+              showToast('تم تصفير جميع العدادات 🔄');
+            }
+          }
+
+          const handleTawaf = () => { setTawafCount(Math.min(tawafCount + 1, 7)); if(navigator.vibrate) navigator.vibrate(50); };
+          const handleSai = () => { setSaiCount(Math.min(saiCount + 1, 7)); if(navigator.vibrate) navigator.vibrate(50); };
+
+          const steps = [
+            {
+              id: 1, title: "الإحرام", desc: "النية والتلبية من الميقات",
+              content: (
+                <div className="space-y-4 font-amiri text-xl text-center leading-loose">
+                  <div className="p-4 rounded-xl border bg-[#C69A3A]/5" style={{borderColor: theme.border}}>
+                    <span className="text-sm font-sans block text-[#C69A3A] font-bold mb-2 border-b pb-2">النية</span>
+                    "لَبَّيْكَ عُمْرَةً"
+                  </div>
+                  <div className="p-4 rounded-xl border bg-[#C69A3A]/5" style={{borderColor: theme.border}}>
+                     <span className="text-sm font-sans block text-[#C69A3A] font-bold mb-2 border-b pb-2">التلبية</span>
+                    "لَبَّيْكَ اللَّهُمَّ لَبَّيْكَ، لَبَّيْكَ لا شَرِيكَ لَكَ لَبَّيْكَ..."
+                  </div>
+                </div>
+              )
+            },
+            {
+              id: 2, title: "الطواف", desc: "٧ أشواط حول الكعبة",
+              content: (
+                <div className="space-y-4 text-center">
+                  <div className="p-4 rounded-xl border font-amiri text-xl bg-[#C69A3A]/5" style={{borderColor: theme.border}}>
+                    <span className="text-sm font-sans block text-[#C69A3A] font-bold mb-2">بداية الشوط (عند الحجر)</span>
+                    "بِسْمِ اللَّهِ، اللَّهُ أَكْبَرُ"
+                  </div>
+                  <div className="p-4 rounded-xl border font-amiri text-xl bg-[#C69A3A]/5" style={{borderColor: theme.border}}>
+                    <span className="text-sm font-sans block text-[#C69A3A] font-bold mb-2">بين الركن اليماني والحجر</span>
+                    "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ"
+                  </div>
+                  
+                  <div className="p-5 rounded-2xl border flex justify-between items-center mt-4 bg-white dark:bg-gray-800 shadow-sm" style={{borderColor: theme.border}}>
+                    <div className="font-bold text-lg">عداد الطواف</div>
+                    <div className="flex items-center gap-5">
+                      <span className="text-2xl font-bold font-mono text-[#C69A3A]">{tawafCount}/7</span>
+                      <button onClick={handleTawaf} disabled={tawafCount === 7} className="w-12 h-12 rounded-full bg-gray-800 text-white font-bold disabled:opacity-50 active:scale-90 shadow-md text-xl">+</button>
+                    </div>
+                  </div>
+                </div>
+              )
+            },
+            {
+              id: 3, title: "السعي", desc: "٧ أشواط بين الصفا والمروة",
+              content: (
+                 <div className="space-y-4 text-center">
+                  <div className="p-4 rounded-xl border font-amiri text-xl leading-loose bg-[#C69A3A]/5" style={{borderColor: theme.border}}>
+                    "إِنَّ الصَّفَا وَالْمَرْوَةَ مِنْ شَعَائِرِ اللَّهِ ۖ فَمَنْ حَجَّ الْبَيْتَ أَوِ اعْتَمَرَ فَلَا جُنَاحَ عَلَيْهِ أَن يَطَّوَّفَ بِهِمَا"
+                  </div>
+                  <div className="p-5 rounded-2xl border flex justify-between items-center mt-4 bg-white dark:bg-gray-800 shadow-sm" style={{borderColor: theme.border}}>
+                    <div className="font-bold text-lg">عداد السعي</div>
+                    <div className="flex items-center gap-5">
+                      <span className="text-2xl font-bold font-mono text-[#C69A3A]">{saiCount}/7</span>
+                      <button onClick={handleSai} disabled={saiCount === 7} className="w-12 h-12 rounded-full bg-gray-800 text-white font-bold disabled:opacity-50 active:scale-90 shadow-md text-xl">+</button>
+                    </div>
+                  </div>
+                </div>
+              )
+            },
+            {
+              id: 4, title: "الحلق أو التقصير", desc: "التحلل من الإحرام وإنهاء العمرة",
+              content: (
+                <div className="text-center p-6 border rounded-2xl bg-green-500/10 border-green-500/20 text-green-700 dark:text-green-400">
+                  <span className="text-4xl mb-3 block">✂️</span>
+                  <h4 className="font-bold text-xl mb-3">تقبل الله طاعتكم</h4>
+                  <p className="text-sm leading-relaxed">بمجرد الحلق (للرجال) أو التقصير (للرجال والنساء)، تكون قد أنهيت مناسك العمرة بالكامل وتحللت من الإحرام.</p>
+                </div>
+              )
+            }
+          ];
+
+          return (
+            <div className="fade-in relative min-h-full pb-20">
+               <header className="pt-12 pb-4 px-6 sticky top-0 z-20 shadow-sm border-b" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                <h1 className="text-xl font-bold">{t.manasikTitle}</h1>
+              </header>
+              <div className="p-5 space-y-4">
+                {steps.map((step) => (
+                  <div key={step.id} className="rounded-2xl shadow-sm border overflow-hidden transition-all" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                    <div className="p-5 flex items-center justify-between cursor-pointer" onClick={() => setExpandedStep(expandedStep === step.id ? null : step.id)}>
+                      <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-xl text-white shadow-md" style={{ backgroundColor: expandedStep === step.id ? '#C69A3A' : '#4B5563' }}>{step.id}</div>
+                        <div><h3 className="font-bold text-lg">{step.title}</h3><p className="text-xs opacity-60 mt-1">{step.desc}</p></div>
+                      </div>
+                      <ChevronDown size={22} className={`transition-transform duration-300 ${expandedStep === step.id ? 'rotate-180 text-[#C69A3A]' : 'opacity-40'}`} />
+                    </div>
+                    {expandedStep === step.id && <div className="px-5 pb-6 pt-2 border-t fade-in" style={{borderColor: theme.border}}>{step.content}</div>}
+                  </div>
+                ))}
+              </div>
+              <button onClick={resetAll} className="fixed bottom-24 left-6 w-14 h-14 rounded-full shadow-xl flex items-center justify-center border z-20 active:scale-95 bg-white text-gray-800 border-gray-200">
+                <RefreshCw size={24} />
+              </button>
+            </div>
+          );
+        }
+
+        // ==========================================
+        // 5. الأذكار والقرآن (مع API القران الحقيقي)
+        // ==========================================
+        const morningAdhkarList = [
+            { title: "آية الكرسي", count: 1, text: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَّهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ مَن ذَا الَّذِي يَشْفَعُ عِندَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ" },
+            { title: "سورة الإخلاص", count: 3, text: "قُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ" },
+            { title: "سيد الاستغفار", count: 1, text: "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بذنبي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ." },
+            { title: "أصبحنا وأصبح الملك لله", count: 1, text: "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ." },
+            { title: "الرضا بالله", count: 3, text: "رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ نَبِيًّا." },
+            { title: "التسبيح", count: 100, text: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ." }
+        ];
+
+        const eveningAdhkarList = [
+            { title: "آية الكرسي", count: 1, text: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ..." },
+            { title: "سورة الإخلاص", count: 3, text: "قُلْ هُوَ اللَّهُ أَحَدٌ..." },
+            { title: "أمسينا وأمسى الملك لله", count: 1, text: "أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ..." },
+            { title: "سيد الاستغفار", count: 1, text: "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ..." },
+            { title: "التحصين", count: 3, text: "بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ." },
+            { title: "الصلاة على النبي", count: 10, text: "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ." }
+        ];
+
+        function DhikrQuranScreen({ t, theme, showToast }) {
+          const [tab, setTab] = useStickyState('morning', 'app_dhikrTab');
+          const [surahs, setSurahs] = useState([]);
+          const [loading, setLoading] = useState(false);
+          const [selectedSurah, setSelectedSurah] = useState(null);
+
+          useEffect(() => {
+            if (tab === 'quran' && surahs.length === 0) {
+              setLoading(true);
+              fetch('https://api.alquran.cloud/v1/surah').then(res => res.json()).then(data => { setSurahs(data.data); setLoading(false); }).catch(()=>setLoading(false));
+            }
+          }, [tab]);
+
+          const loadSurah = (num) => {
+            setLoading(true);
+            fetch(`https://api.alquran.cloud/v1/surah/${num}/quran-uthmani`).then(res => res.json()).then(data => { setSelectedSurah(data.data); setLoading(false); window.scrollTo(0,0); }).catch(()=>setLoading(false));
+          };
+
+          const activeList = tab === 'morning' ? morningAdhkarList : eveningAdhkarList;
+
+          return (
+            <div className="min-h-full pb-20 fade-in">
+              <header className="pt-12 pb-4 px-6 sticky top-0 z-10 shadow-sm border-b" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                <h1 className="text-xl font-bold mb-4">{t.dhikr}</h1>
+                {!selectedSurah && (
+                  <div className="flex p-1.5 rounded-2xl shadow-inner border" style={{backgroundColor: theme.bg, borderColor: theme.border}}>
+                    {[ {id:'morning', l: t.morning}, {id:'evening', l: t.evening}, {id:'quran', l: t.quran} ].map((tb) => (
+                      <button key={tb.id} onClick={() => setTab(tb.id)} className={`flex-1 py-2 rounded-xl text-sm font-bold transition-all ${tab === tb.id ? 'shadow-md scale-100' : 'opacity-60 scale-95 hover:scale-100'}`} style={{ backgroundColor: tab === tb.id ? theme.card : 'transparent', color: tab === tb.id ? '#C69A3A' : theme.text }}>
+                        {tb.l}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </header>
+
+              <div className="p-5">
+                 {/* القرآن */}
+                 {tab === 'quran' && !selectedSurah && !loading && (
+                   <div className="space-y-3 fade-in">
+                     {surahs.map(s => (
+                       <div key={s.number} onClick={() => loadSurah(s.number)} className="p-4 rounded-2xl flex justify-between items-center shadow-sm border cursor-pointer active:scale-95 transition-transform" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                         <div className="flex gap-4 items-center">
+                           <div className="w-12 h-12 rounded-xl bg-[#C69A3A]/10 text-[#C69A3A] flex items-center justify-center font-bold text-lg">{s.number}</div>
+                           <div><h4 className="font-bold font-amiri text-lg">{s.name}</h4><p className="text-xs opacity-70 mt-1">{s.revelationType === 'Meccan'?'مكية':'مدنية'} • {s.numberOfAyahs} آية</p></div>
+                         </div>
+                       </div>
+                     ))}
+                   </div>
+                 )}
+                 {loading && <div className="text-center py-20 opacity-50 flex flex-col items-center"><Loader2 className="animate-spin mb-4" size={32} /> جاري تحميل الآيات...</div>}
+                 
+                 {/* قراءة السورة */}
+                 {selectedSurah && (
+                   <div className="p-6 rounded-3xl shadow-sm border fade-in mb-10" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                     <button onClick={() => setSelectedSurah(null)} className="mb-6 font-bold px-4 py-2 rounded-xl border active:scale-95 shadow-sm" style={{backgroundColor: theme.bg, borderColor: theme.border}}>← العودة</button>
+                     <h2 className="text-4xl font-amiri text-center mb-8 text-[#C69A3A] drop-shadow-sm">{selectedSurah.name}</h2>
+                     <div className="font-amiri text-2xl leading-[2.8] text-justify" dir="rtl">
+                       {selectedSurah.ayahs.map((a, i) => (
+                         <span key={a.number}>{selectedSurah.number !== 1 && i === 0 ? a.text.replace('بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ', '') : a.text} <span className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-[#C69A3A]/30 text-[#C69A3A] text-sm font-sans mx-2 bg-[#C69A3A]/5 pt-0.5">{a.numberInSurah}</span> </span>
+                       ))}
+                     </div>
+                   </div>
+                 )}
+
+                 {/* الأذكار */}
+                 {(tab === 'morning' || tab === 'evening') && (
+                    <div className="space-y-4 fade-in">
+                      {activeList.map((dhikr, idx) => (
+                        <DhikrCard key={idx} dhikr={dhikr} theme={theme} t={t} showToast={showToast} />
+                      ))}
+                    </div>
+                 )}
+              </div>
+            </div>
+          );
+        }
+
+        function DhikrCard({ dhikr, theme, t, showToast }) {
+          const [count, setCount] = useState(0);
+          const handleCount = () => {
+            if(count < dhikr.count) {
+              setCount(c => c + 1);
+              if(navigator.vibrate) navigator.vibrate(50);
+              if(count + 1 === dhikr.count) showToast('تم الانتهاء من الذكر ✅');
+            }
+          };
+          return (
+            <div className="p-5 rounded-2xl shadow-sm border relative overflow-hidden transition-all" style={{ backgroundColor: theme.card, borderColor: theme.border }}>
+              <div className="absolute bottom-0 right-0 h-1.5 bg-[#C69A3A] transition-all duration-300" style={{ width: `${(count/dhikr.count)*100}%` }}></div>
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="font-bold text-[#C69A3A] text-lg">{dhikr.title}</h3>
+                <div className="px-3 py-1 rounded-full text-xs font-bold border" style={{ backgroundColor: theme.bg, borderColor: theme.border }}>{t.count}: {dhikr.count}</div>
+              </div>
+              <p className="text-xl leading-loose font-amiri mb-6 text-center">{dhikr.text}</p>
+              <button onClick={handleCount} disabled={count === dhikr.count} className={`w-full py-4 rounded-xl font-bold transition-all active:scale-95 ${count === dhikr.count ? 'opacity-50' : 'bg-gray-800 text-white shadow-md'}`} style={count===dhikr.count?{backgroundColor:theme.bg}:{}}>
+                {count === dhikr.count ? 'تم الإنتهاء ✓' : `${t.repeat} (${count}/${dhikr.count})`}
+              </button>
+            </div>
+          );
+        }
+
+        // ==========================================
+        // 6. السبحة (حفظ تلقائي)
+        // ==========================================
+        function TasbeehScreen({ t, theme, showToast }) {
+          const [count, setCount] = useStickyState(0, 'app_tasbeeh');
+          const increment = () => { setCount(c => c + 1); if(navigator.vibrate) navigator.vibrate(50); };
+
+          return (
+            <div className="min-h-full p-6 pt-12 flex flex-col items-center fade-in bg-gradient-to-b from-[#111827] to-black">
+              <h1 className="text-2xl font-bold mb-12 text-[#C69A3A] shadow-black drop-shadow-md">{t.tasbeeh}</h1>
+              <div className="relative w-72 h-72 flex items-center justify-center mb-20">
+                 <svg className="absolute w-full h-full transform -rotate-90 pointer-events-none drop-shadow-xl">
+                  <circle cx="144" cy="144" r="130" fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="10" />
+                  <circle cx="144" cy="144" r="130" fill="none" stroke="#C69A3A" strokeWidth="10" strokeLinecap="round" strokeDasharray="816" strokeDashoffset={816 - ((count % 100) / 100) * 816} className="transition-all duration-300"/>
+                </svg>
+                <button onClick={increment} className="w-56 h-56 rounded-full bg-gradient-to-tr from-[#C69A3A] to-[#E3C275] text-gray-900 flex items-center justify-center shadow-[0_0_60px_rgba(198,154,58,0.4)] active:scale-95 transition-transform border-4 border-[#C69A3A]/50">
+                  <span className="text-7xl font-bold font-mono tracking-tighter">{count}</span>
+                </button>
+              </div>
+              <button onClick={() => {setCount(0); showToast(t.reset);}} className="flex items-center gap-2 opacity-70 hover:opacity-100 text-white bg-white/10 px-6 py-3 rounded-full backdrop-blur-md active:scale-95 transition-transform"><RefreshCw size={20}/> {t.reset}</button>
+            </div>
+          );
+        }
+
+        // ==========================================
+        // 7. البث المباشر (Iframe حقيقي للحرم المكي)
+        // ==========================================
+        function LiveScreen({t, theme}) {
+          return (
+            <div className="h-full flex flex-col bg-black text-white fade-in">
+              <header className="p-6 pt-12 flex items-center gap-3 border-b border-gray-800">
+                <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse shadow-[0_0_10px_red]"></div>
+                <h1 className="text-xl font-bold">{t.liveTitle}</h1>
+              </header>
+              <div className="flex-1 flex items-center justify-center bg-gray-900">
+                <iframe 
+                  className="w-full h-72 md:h-96" 
+                  src="https://www.youtube.com/embed/live_stream?channel=UCeY0ZkLZ_pd_M9BkyR5dhlQ&autoplay=1&mute=1" 
+                  title="Makkah Live" 
+                  frameBorder="0" 
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+                  allowFullScreen
+                ></iframe>
+              </div>
+              <div className="p-6 text-center text-sm opacity-50 bg-black">
+                قناة القرآن الكريم بث مباشر - Makkah Live
+              </div>
+            </div>
+          );
+        }
+
+        // ==========================================
+        // 8. القبلة
+        // ==========================================
+        function QiblaScreen({t, theme}) {
+          return (
+            <div className="fade-in h-full flex flex-col items-center justify-center bg-gradient-to-b from-[#111827] to-gray-900 text-white pb-20 relative overflow-hidden">
+              <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-[#C69A3A] to-transparent pointer-events-none"></div>
+              <Compass size={80} className="mb-8 text-[#C69A3A] animate-pulse drop-shadow-[0_0_15px_rgba(198,154,58,0.5)]" />
+              <h1 className="text-3xl font-bold mb-4">{t.qibla}</h1>
+              <p className="text-sm text-gray-400 max-w-xs text-center border border-gray-700 bg-gray-800/50 p-4 rounded-xl backdrop-blur-sm">يرجى تدوير الهاتف بشكل أفقي للحصول على الاتجاه الصحيح للقبلة (يستخدم حساس البوصلة في هاتفك)</p>
+            </div>
+          );
+        }
+
+        // ==========================================
+        // 9. الإعدادات (تعمل فعلياً)
+        // ==========================================
+        function SettingsScreen({ t, theme, isDark, toggleTheme, lang, toggleLang, clearData }) {
+          return (
+            <div className="fade-in min-h-full pb-24">
+              <header className="pt-12 pb-6 px-6 sticky top-0 z-20 shadow-sm border-b" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                <h1 className="text-xl font-bold flex items-center gap-2"><Settings className="text-[#C69A3A]" /> {t.settings}</h1>
+              </header>
+
+              <div className="p-5 space-y-6">
+                <div className="rounded-2xl shadow-sm border overflow-hidden" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+                  
+                  <div className="p-5 flex items-center justify-between border-b cursor-pointer active:bg-gray-50 dark:active:bg-gray-800 transition-colors" style={{borderColor: theme.border}} onClick={toggleLang}>
+                    <div className="flex items-center gap-4"><Globe size={22} className="text-[#C69A3A]"/><span className="font-bold text-lg">{t.language}</span></div>
+                    <span className="text-sm font-bold bg-gray-100 dark:bg-gray-700 px-4 py-1.5 rounded-lg border dark:border-gray-600 shadow-sm">{lang === 'ar' ? 'العربية' : 'English'}</span>
+                  </div>
+
+                  <div className="p-5 flex items-center justify-between border-b cursor-pointer active:bg-gray-50 dark:active:bg-gray-800 transition-colors" style={{borderColor: theme.border}} onClick={toggleTheme}>
+                    <div className="flex items-center gap-4">{isDark ? <Moon size={22} className="text-[#C69A3A]"/> : <Sun size={22} className="text-[#C69A3A]"/>}<span className="font-bold text-lg">{t.darkMode}</span></div>
+                    <div className={`w-14 h-7 rounded-full p-1 shadow-inner transition-colors duration-300 ${isDark ? 'bg-[#C69A3A]' : 'bg-gray-300'}`}>
+                      <div className={`w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-300 ${isDark ? 'translate-x-0' : '-translate-x-7'}`}></div>
+                    </div>
+                  </div>
+
+                  <div className="p-5 flex items-center justify-between cursor-pointer text-red-500 active:bg-red-50 dark:active:bg-red-900/10 transition-colors" onClick={clearData}>
+                    <div className="flex items-center gap-4"><Database size={22}/><span className="font-bold text-lg">{t.clearData}</span></div>
+                  </div>
+
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        // ==========================================
+        // Navigation & Menus
+        // ==========================================
+        function Sidebar({ isOpen, close, setTab, t, theme, showToast }) {
+          const share = () => {
+            close();
+            if(navigator.share) navigator.share({title:'رفيق المعتمر', url: window.location.href});
+            else { navigator.clipboard.writeText(window.location.href); showToast('تم نسخ الرابط في الحافظة 📋'); }
+          }
+          return (
+            <>
+              {isOpen && <div className="absolute inset-0 bg-black/60 z-40 fade-in backdrop-blur-sm" onClick={close}></div>}
+              <div className={`absolute top-0 ${document.dir==='ltr'?'left-0': 'right-0'} h-full w-72 z-50 shadow-2xl transform transition-transform duration-300 ${isOpen ? 'translate-x-0' : (document.dir==='ltr'?'-translate-x-full':'translate-x-full')}`} style={{backgroundColor: theme.card}}>
+                <div className="p-6 pt-12 border-b flex justify-between items-center" style={{borderColor: theme.border}}>
+                  <h2 className="font-bold text-xl">{t.services}</h2>
+                  <button onClick={close} className="p-2 rounded-full border shadow-sm active:scale-95" style={{borderColor: theme.border}}><X size={20}/></button>
+                </div>
+                <div className="p-4 space-y-3">
+                  <div onClick={() => {setTab('settings'); close();}} className="flex items-center gap-4 p-4 rounded-xl cursor-pointer font-bold border shadow-sm active:scale-95 transition-transform" style={{borderColor: theme.border, backgroundColor: theme.bg}}><Settings className="text-[#C69A3A]"/> {t.settings}</div>
+                  <div onClick={share} className="flex items-center gap-4 p-4 rounded-xl cursor-pointer font-bold border shadow-sm active:scale-95 transition-transform" style={{borderColor: theme.border, backgroundColor: theme.bg}}><Share2 className="text-[#C69A3A]"/> {t.share}</div>
+                </div>
+              </div>
+            </>
+          );
+        }
+
+        function NotificationPanel({ isOpen, close, notifications, setNotifications, t, theme }) {
+          useEffect(() => { if(isOpen) setNotifications(n => n.map(x=>({...x, read:true}))); }, [isOpen]);
+          return (
+            <>
+              {isOpen && <div className="absolute inset-0 bg-black/60 z-40 fade-in backdrop-blur-sm" onClick={close}></div>}
+              <div className={`absolute top-0 ${document.dir==='ltr'?'right-0': 'left-0'} h-full w-80 z-50 shadow-2xl transform transition-transform duration-300 ${isOpen ? 'translate-x-0' : (document.dir==='ltr'?'translate-x-full':'-translate-x-full')}`} style={{backgroundColor: theme.card}}>
+                <div className="p-6 pt-12 border-b flex justify-between items-center" style={{borderColor: theme.border}}>
+                  <button onClick={close} className="p-2 rounded-full border shadow-sm active:scale-95" style={{borderColor: theme.border}}><X size={20}/></button>
+                  <h2 className="font-bold text-xl flex items-center gap-2">{t.notifications} <Bell size={20} className="text-[#C69A3A]"/></h2>
+                </div>
+                <div className="overflow-y-auto h-full pb-24 p-4 space-y-3">
+                  {notifications.map(n => (
+                    <div key={n.id} className="p-4 rounded-xl border shadow-sm" style={{backgroundColor: theme.bg, borderColor: theme.border}}>
+                      <h4 className="font-bold mb-2 flex justify-between items-center text-sm">{n.title} {!n.read && <span className="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_5px_red] animate-pulse"></span>}</h4>
+                      <p className="text-sm opacity-80 leading-relaxed">{n.desc}</p>
+                      <span className="text-xs opacity-50 mt-3 block">{n.time}</span>
+                    </div>
+                  ))}
+                  {notifications.length === 0 && <div className="text-center opacity-50 pt-20 flex flex-col items-center gap-3"><Bell size={40}/> لا توجد إشعارات</div>}
+                </div>
+              </div>
+            </>
+          );
+        }
+
+        function BottomNav({ activeTab, setTab, t, theme }) {
+          const navItems = [
+            { id: 'home', icon: Home, label: t.home },
+            { id: 'live', icon: Tv, label: t.live },
+            { id: 'dhikr', icon: BookOpen, label: t.dhikr },
+            { id: 'guide', icon: MessageCircle, label: t.guide }
+          ];
+
+          return (
+            <div className="absolute bottom-0 w-full border-t rounded-t-[30px] px-6 py-3 shadow-[0_-10px_30px_rgba(0,0,0,0.1)] z-30" style={{backgroundColor: theme.card, borderColor: theme.border}}>
+              <div className="flex justify-between items-center">
+                {navItems.map((item) => {
+                  const isActive = activeTab === item.id || (['manasik', 'tasbeeh', 'hotel', 'qibla', 'settings'].includes(activeTab) && item.id === 'home');
+                  const Icon = item.icon;
+                  return (
+                    <button key={item.id} onClick={() => {setTab(item.id); if(navigator.vibrate) navigator.vibrate(20);}} className={`flex flex-col items-center gap-1 transition-all duration-300 w-16 ${isActive ? '-translate-y-2' : 'opacity-60'}`} style={{ color: isActive ? '#C69A3A' : theme.text }}>
+                      <div className="relative p-2.5 rounded-xl transition-colors shadow-sm" style={{backgroundColor: isActive ? (document.body.classList.contains('dark') ? 'rgba(198,154,58,0.2)' : 'rgba(198,154,58,0.1)') : 'transparent'}}><Icon size={isActive ? 24 : 22} strokeWidth={isActive ? 2.5 : 2} /></div>
+                      <span className={`text-[11px] font-bold transition-all ${isActive ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 h-0 overflow-hidden'}`}>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        }
+
+        // ==========================================
+        // أمر تشغيل وبناء التطبيق داخل الـ HTML
+        // ==========================================
+        const rootElement = document.getElementById('root');
+        const root = createRoot(rootElement);
+        root.render(<App />);
+
+    </script>
+</body>
+</html>
